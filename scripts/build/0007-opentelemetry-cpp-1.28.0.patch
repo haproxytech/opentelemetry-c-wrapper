@@ -1,0 +1,91 @@
+From 1f52caf9d61655977b9ed9d857ab7da080a0de08 Mon Sep 17 00:00:00 2001
+From: Miroslav Zagorac <mzagorac@haproxy.com>
+Date: Wed, 2 Dec 2026 00:02:16 +0100
+Subject: [PATCH 7/7] Fixed OTLP/HTTP shutdown waits
+
+Woke export and flush waiters when shutdown began.  Limited each flush
+wait to the remaining timeout instead of restarting the configured wait.
+Preserved the final flush before marking the client shut down.
+
+Returned failure to export and flush callers after shutdown instead of
+leaving them waiting for session completion.
+---
+ exporters/otlp/src/otlp_http_client.cc | 28 ++++++++++++++++++++++----
+ 1 file changed, 24 insertions(+), 4 deletions(-)
+
+diff --git a/exporters/otlp/src/otlp_http_client.cc b/exporters/otlp/src/otlp_http_client.cc
+index 1c0d5f1d..1330bbfa 100644
+--- a/exporters/otlp/src/otlp_http_client.cc
++++ b/exporters/otlp/src/otlp_http_client.cc
+@@ -807,11 +807,16 @@ sdk::common::ExportResult OtlpHttpClient::Export(
+   bool wait_successful =
+       session_waker_.wait_for(lock, options_.timeout, [this, max_running_requests] {
+         std::lock_guard<std::recursive_mutex> guard{session_manager_lock_};
+-        return running_sessions_.size() <= max_running_requests;
++        return IsShutdown() || running_sessions_.size() <= max_running_requests;
+       });
+ 
+   cleanupGCSessions();
+ 
++  if (IsShutdown())
++  {
++    return opentelemetry::sdk::common::ExportResult::kFailure;
++  }
++
+   if (!wait_successful)
+   {
+     return opentelemetry::sdk::common::ExportResult::kFailure;
+@@ -833,6 +838,11 @@ bool OtlpHttpClient::MaybeSpawnBackgroundThread() noexcept
+ 
+ bool OtlpHttpClient::ForceFlush(std::chrono::microseconds timeout) noexcept
+ {
++  if (IsShutdown())
++  {
++    return false;
++  }
++
+   // ASAN will report chrono: runtime error: signed integer overflow: A + B cannot be represented
+   //   in type 'long int' here. So we reset timeout to meet signed long int limit here.
+   timeout = opentelemetry::common::DurationUtil::AdjustWaitForTimeout(
+@@ -852,6 +862,11 @@ bool OtlpHttpClient::ForceFlush(std::chrono::microseconds timeout) noexcept
+ 
+   while (timeout_steady > std::chrono::steady_clock::duration::zero())
+   {
++    if (IsShutdown())
++    {
++      return false;
++    }
++
+     {
+       std::lock_guard<std::recursive_mutex> guard{session_manager_lock_};
+       if (running_sessions_.empty())
+@@ -863,7 +878,7 @@ bool OtlpHttpClient::ForceFlush(std::chrono::microseconds timeout) noexcept
+     // checking and waiting, we should not wait forever.We should cleanup gc sessions here as soon
+     // as possible to call FinishSession() and cleanup resources.
+     std::chrono::steady_clock::time_point start_timepoint = std::chrono::steady_clock::now();
+-    if (std::cv_status::timeout == session_waker_.wait_for(lock, options_.timeout))
++    if (std::cv_status::timeout == session_waker_.wait_for(lock, timeout_steady))
+     {
+       cleanupGCSessions();
+     }
+@@ -880,10 +895,15 @@ bool OtlpHttpClient::ForceFlush(std::chrono::microseconds timeout) noexcept
+ 
+ bool OtlpHttpClient::Shutdown(std::chrono::microseconds timeout) noexcept
+ {
+-  is_shutdown_.store(true, std::memory_order_release);
+-
+   bool force_flush_result = ForceFlush(timeout);
+ 
++  {
++    std::lock_guard<std::mutex> waker_guard{session_waker_lock_};
++
++    is_shutdown_.store(true, std::memory_order_release);
++    session_waker_.notify_all();
++  }
++
+   {
+     std::lock_guard<std::recursive_mutex> guard{session_manager_lock_};
+ 
+-- 
+2.43.0
+
