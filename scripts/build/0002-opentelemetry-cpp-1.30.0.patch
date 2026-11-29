@@ -1,7 +1,7 @@
-From a679ac1c42a337f8baeee2b1365f0b9d31f076c0 Mon Sep 17 00:00:00 2001
+From 2bf024bd1a133794abc18ac1f6d36584b323db2b Mon Sep 17 00:00:00 2001
 From: Miroslav Zagorac <mzagorac@haproxy.com>
 Date: Wed, 15 Apr 2026 21:16:01 +0200
-Subject: [PATCH 2/6] Add MaybeSpawnBackgroundThread() to OTLP HTTP exporters
+Subject: [PATCH 2/7] Add MaybeSpawnBackgroundThread() to OTLP HTTP exporters
 
 The curl HTTP client's background thread is started lazily on the first
 call to Session::SendRequest().  This delays thread creation until the
@@ -27,7 +27,7 @@ thread immediately after construction.
  11 files changed, 48 insertions(+), 2 deletions(-)
 
 diff --git a/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h b/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h
-index 2d891f17..f744c4ca 100644
+index da28fbfd..7021ba7f 100644
 --- a/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h
 +++ b/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h
 @@ -223,6 +223,12 @@ class OtlpHttpClient
@@ -95,10 +95,10 @@ index d8a25f95..dcc41a4e 100644
    // Configuration options for the exporter
    OtlpHttpMetricExporterOptions options_;
 diff --git a/exporters/otlp/src/otlp_http_client.cc b/exporters/otlp/src/otlp_http_client.cc
-index 1f5e458c..a62c5df0 100644
+index 7a09e376..5e286878 100644
 --- a/exporters/otlp/src/otlp_http_client.cc
 +++ b/exporters/otlp/src/otlp_http_client.cc
-@@ -826,6 +826,11 @@ sdk::common::ExportResult OtlpHttpClient::Export(
+@@ -812,6 +812,11 @@ sdk::common::ExportResult OtlpHttpClient::Export(
    return opentelemetry::sdk::common::ExportResult::kSuccess;
  }
  
@@ -159,10 +159,10 @@ index 782fc206..e55edb60 100644
  }  // namespace exporter
  OPENTELEMETRY_END_NAMESPACE
 diff --git a/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h b/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h
-index 35392971..49342b4a 100644
+index 02e288ee..d9a145c1 100644
 --- a/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h
 +++ b/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h
-@@ -346,7 +346,7 @@ class HttpClient : public opentelemetry::ext::http::client::HttpClient
+@@ -364,7 +364,7 @@ class HttpClient : public opentelemetry::ext::http::client::HttpClient
    inline CURLM *GetMultiHandle() noexcept { return multi_handle_; }
  
    // return true if create background thread, false is already exist background thread
@@ -172,10 +172,10 @@ index 35392971..49342b4a 100644
    void ScheduleAddSession(uint64_t session_id);
    void ScheduleAbortSession(uint64_t session_id);
 diff --git a/ext/include/opentelemetry/ext/http/client/http_client.h b/ext/include/opentelemetry/ext/http/client/http_client.h
-index 56375198..c6425780 100644
+index 09be3653..c0d5bcfc 100644
 --- a/ext/include/opentelemetry/ext/http/client/http_client.h
 +++ b/ext/include/opentelemetry/ext/http/client/http_client.h
-@@ -413,6 +413,8 @@ class HttpClient
+@@ -416,6 +416,8 @@ class HttpClient
  
    virtual void SetMaxSessionsPerConnection(std::size_t max_requests_per_connection) noexcept = 0;
  
@@ -185,10 +185,10 @@ index 56375198..c6425780 100644
  };
  
 diff --git a/ext/src/http/client/curl/http_client_curl.cc b/ext/src/http/client/curl/http_client_curl.cc
-index 3a25e821..551a0cfd 100644
+index 0f692566..520f1f03 100644
 --- a/ext/src/http/client/curl/http_client_curl.cc
 +++ b/ext/src/http/client/curl/http_client_curl.cc
-@@ -440,7 +440,7 @@ bool HttpClient::InternalCancelAllSessions() noexcept
+@@ -466,7 +466,7 @@ bool HttpClient::InternalCancelAllSessions() noexcept
    return true;
  }
  
