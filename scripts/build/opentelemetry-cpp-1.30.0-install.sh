@@ -2,7 +2,7 @@
 #
 # Copyright 2026 HAProxy Technologies, Miroslav Zagorac <mzagorac@haproxy.com>
 #
-SH_PKG_URL="https://github.com/open-telemetry/opentelemetry-cpp/archive/refs/tags/v1.28.0.tar.gz"
+SH_PKG_URL="https://github.com/open-telemetry/opentelemetry-cpp/archive/refs/tags/v1.30.0.tar.gz"
 
 . "$(realpath "$(dirname "${0}")")/common.sh"
 
@@ -27,34 +27,63 @@ if test "${SH_OPT_BUNDLE}" = "true"; then
 	SH_CMAKE_ARGS="${SH_CMAKE_ARGS} -DCMAKE_DISABLE_FIND_PACKAGE_nlohmann_json=ON"
 fi
 
+# rapidyaml 0.16.0 uses .*cpp to filter c4core files before installing headers.
+# This also matches the opentelemetry-cpp directory name, excluding all c4core
+# headers.  Change the filter to exclude only files ending in .cpp or .natvis.
+#
+_var_ryml_src="${PWD}/_deps/ryml-src"
+
+if test ! -f "${_var_ryml_src}/ext/c4core.cmake"; then
+	_var_ryml_tag="$(awk -F= '/^ryml=/ { print $2 }' ../third_party_release)"
+
+	if test -z "${_var_ryml_tag}"; then
+		echo "ERROR: ryml version not found in ../third_party_release" >&2
+		exit ${SH_EX_NOINPUT}
+	fi
+
+	_var_ryml_pkg="rapidyaml.${_var_ryml_tag}.src.tgz"
+
+	test -f "${_var_ryml_pkg}" || \
+		wget "https://github.com/biojppm/rapidyaml/releases/download/${_var_ryml_tag}/${_var_ryml_pkg}" -O "${_var_ryml_pkg}"
+
+	tar xf "${_var_ryml_pkg}"
+	mkdir -p "$(dirname "${_var_ryml_src}")"
+	rm -rf "${_var_ryml_src}"
+	mv "rapidyaml.${_var_ryml_tag}" "${_var_ryml_src}"
+fi
+
+sed -i 's/REGEX \.\*cpp)/REGEX "[.](cpp|natvis)$")/' "${_var_ryml_src}/ext/c4core.cmake"
+
+SH_CMAKE_ARGS="${SH_CMAKE_ARGS} -DFETCHCONTENT_SOURCE_DIR_RYML=${_var_ryml_src}"
+
 sh_configure_cmake \
-	-DBUILD_PACKAGE=ON \
+	-DOTELCPP_BUILD_PACKAGE=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_ryml=ON \
 	-DCMAKE_CXX_STANDARD=17 \
 	-DOPENSSL_ROOT_DIR="${SH_ARG_PREFIX}" \
 	-DOPENSSL_USE_STATIC_LIBS="${SH_STATIC_LIBS}" \
 	-DCURL_USE_STATIC_LIBS="${SH_STATIC_LIBS}" \
 	-DZLIB_USE_STATIC_LIBS="${SH_STATIC_LIBS}" \
-	-DWITH_ABI_VERSION_1=OFF \
-	-DWITH_ABI_VERSION_2=ON \
-	-DWITH_CONFIGURATION=ON \
-	-DOPENTELEMETRY_INSTALL=ON \
-	-DWITH_NO_DEPRECATED_CODE=ON \
-	-DWITH_OTLP_GRPC=ON \
-	-DWITH_OTLP_HTTP=ON \
-	-DWITH_OTLP_FILE=ON \
-	-DWITH_OTLP_HTTP_COMPRESSION=ON \
-	-DWITH_ZIPKIN=ON \
-	-DWITH_ELASTICSEARCH=ON \
+	-DOTELCPP_WITH_ABI_VERSION_1=OFF \
+	-DOTELCPP_WITH_ABI_VERSION_2=ON \
+	-DOTELCPP_WITH_CONFIGURATION=ON \
+	-DOTELCPP_INSTALL=ON \
+	-DOTELCPP_WITH_NO_DEPRECATED_CODE=ON \
+	-DOTELCPP_WITH_OTLP_GRPC=ON \
+	-DOTELCPP_WITH_OTLP_HTTP=ON \
+	-DOTELCPP_WITH_OTLP_FILE=ON \
+	-DOTELCPP_WITH_OTLP_HTTP_COMPRESSION=ON \
+	-DOTELCPP_WITH_ZIPKIN=ON \
+	-DOTELCPP_WITH_ELASTICSEARCH=ON \
 	-DOTELCPP_VERSIONED_LIBS=${SH_SHARED_LIBS} \
-	-DWITH_ASYNC_EXPORT_PREVIEW=ON \
-	-DWITH_THREAD_INSTRUMENTATION_PREVIEW=ON \
-	-DWITH_METRICS_EXEMPLAR_PREVIEW=ON \
-	-DWITH_OPENTRACING=OFF \
-	-DWITH_BENCHMARK=OFF \
-	-DWITH_EXAMPLES=OFF \
-	-DWITH_FUNC_TESTS=OFF \
-	-DBUILD_TESTING=OFF
+	-DOTELCPP_WITH_ASYNC_EXPORT_PREVIEW=ON \
+	-DOTELCPP_WITH_THREAD_INSTRUMENTATION_PREVIEW=ON \
+	-DOTELCPP_WITH_METRICS_EXEMPLAR_PREVIEW=ON \
+	-DOTELCPP_WITH_OPENTRACING=OFF \
+	-DOTELCPP_WITH_BENCHMARK=OFF \
+	-DOTELCPP_WITH_EXAMPLES=OFF \
+	-DOTELCPP_WITH_FUNC_TESTS=OFF \
+	-DOTELCPP_BUILD_TESTING=OFF
 sh_make || exit ${SH_EX_SOFTWARE}
 
 # rapidyaml and c4core have errors in the cmake installation part and install

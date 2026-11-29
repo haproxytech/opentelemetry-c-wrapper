@@ -50,6 +50,8 @@ AC_DEFUN([AX_WITH_OPENTELEMETRY], [
 			dnl only reliable approach.
 			_otel_libdir=`PKG_CONFIG_PATH=${PKG_CONFIG_PATH} pkg-config --variable=libdir opentelemetry_api 2>/dev/null`
 			if test -d "${_otel_libdir}"; then
+				dnl otlp_common and instrumentation_scope were introduced in 1.30;
+				dnl the file test skips them on older SDKs.
 				for _lib in \
 					opentelemetry_exporter_otlp_file_client \
 					opentelemetry_exporter_otlp_file_builder \
@@ -68,6 +70,7 @@ AC_DEFUN([AX_WITH_OPENTELEMETRY], [
 					opentelemetry_exporter_ostream_metrics_builder \
 					opentelemetry_exporter_ostream_logs_builder \
 					opentelemetry_otlp_recordable \
+					opentelemetry_otlp_common \
 					opentelemetry_http_client_curl \
 					opentelemetry_trace \
 					opentelemetry_metrics \
@@ -75,6 +78,7 @@ AC_DEFUN([AX_WITH_OPENTELEMETRY], [
 					opentelemetry_proto \
 					opentelemetry_proto_grpc \
 					opentelemetry_resources \
+					opentelemetry_instrumentation_scope \
 					opentelemetry_common \
 					opentelemetry_configuration \
 					opentelemetry_version \

@@ -1,7 +1,7 @@
-From cda95203cba3f53ee3960196c13f92e222d0d805 Mon Sep 17 00:00:00 2001
+From 149c56a8007606ba4a88898a6ff75ae27d90f790 Mon Sep 17 00:00:00 2001
 From: Miroslav Zagorac <mzagorac@haproxy.com>
 Date: Wed, 15 Apr 2026 21:17:35 +0200
-Subject: [PATCH 4/6] Add MaybeSpawnBackgroundThread() to OTLP File exporters
+Subject: [PATCH 4/7] Add MaybeSpawnBackgroundThread() to OTLP File exporters
 
 The file system backend's background flush thread is started lazily on the
 first Export() call via the private SpawnBackgroundWorkThread() method.
@@ -107,10 +107,10 @@ index 73ae412f..e3968328 100644
    friend class OtlpFileMetricExporterTestPeer;
  
 diff --git a/exporters/otlp/src/otlp_file_client.cc b/exporters/otlp/src/otlp_file_client.cc
-index f7c757fe..c9712da9 100644
+index f37e4a3f..806ac2ae 100644
 --- a/exporters/otlp/src/otlp_file_client.cc
 +++ b/exporters/otlp/src/otlp_file_client.cc
-@@ -1140,6 +1140,12 @@ class OPENTELEMETRY_LOCAL_SYMBOL OtlpFileSystemBackend : public OtlpFileAppender
+@@ -1124,6 +1124,12 @@ class OPENTELEMETRY_LOCAL_SYMBOL OtlpFileSystemBackend : public OtlpFileAppender
      return result;
    }
  
@@ -123,7 +123,7 @@ index f7c757fe..c9712da9 100644
  private:
    void Initialize()
    {
-@@ -1677,6 +1683,16 @@ opentelemetry::sdk::common::ExportResult OtlpFileClient::Export(
+@@ -1673,6 +1679,16 @@ opentelemetry::sdk::common::ExportResult OtlpFileClient::Export(
    return ::opentelemetry::sdk::common::ExportResult::kFailure;
  }
  

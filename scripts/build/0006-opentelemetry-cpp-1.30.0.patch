@@ -1,8 +1,7 @@
-From 8102ce86a143f7d8b152c212a0c0f434d2c5bdab Mon Sep 17 00:00:00 2001
+From 0f16eb032da9645836fa4a87dfedc480edc4184b Mon Sep 17 00:00:00 2001
 From: Miroslav Zagorac <mzagorac@haproxy.com>
 Date: Thu, 16 Apr 2026 07:25:46 +0200
-Subject: [PATCH 6/6] Exposed SetBackgroundWaitFor() through OTLP/HTTP
- exporters
+Subject: [PATCH 6/7] Exposed SetBackgroundWaitFor() through OTLP/HTTP
 
 Added a virtual SetBackgroundWaitFor() method to the base HttpClient
 interface, allowing the curl background thread idle timeout to be
@@ -32,7 +31,7 @@ immediately after starting.
  11 files changed, 53 insertions(+), 3 deletions(-)
 
 diff --git a/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h b/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h
-index f744c4ca..f3d1104e 100644
+index 7021ba7f..66fc1d8f 100644
 --- a/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h
 +++ b/exporters/otlp/include/opentelemetry/exporters/otlp/otlp_http_client.h
 @@ -229,6 +229,13 @@ class OtlpHttpClient
@@ -104,10 +103,10 @@ index dcc41a4e..5a7cc01f 100644
    // Configuration options for the exporter
    OtlpHttpMetricExporterOptions options_;
 diff --git a/exporters/otlp/src/otlp_http_client.cc b/exporters/otlp/src/otlp_http_client.cc
-index a62c5df0..1c0d5f1d 100644
+index 5e286878..c12d645f 100644
 --- a/exporters/otlp/src/otlp_http_client.cc
 +++ b/exporters/otlp/src/otlp_http_client.cc
-@@ -1113,6 +1113,11 @@ bool OtlpHttpClient::cleanupGCSessions() noexcept
+@@ -1106,6 +1106,11 @@ bool OtlpHttpClient::cleanupGCSessions() noexcept
    return !gc_sessions_.empty();
  }
  
@@ -168,10 +167,10 @@ index e55edb60..16d4654b 100644
  }  // namespace exporter
  OPENTELEMETRY_END_NAMESPACE
 diff --git a/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h b/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h
-index 49342b4a..eca5d03f 100644
+index d9a145c1..1361c7fe 100644
 --- a/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h
 +++ b/ext/include/opentelemetry/ext/http/client/curl/http_client_curl.h
-@@ -352,7 +352,7 @@ class HttpClient : public opentelemetry::ext::http::client::HttpClient
+@@ -370,7 +370,7 @@ class HttpClient : public opentelemetry::ext::http::client::HttpClient
    void ScheduleAbortSession(uint64_t session_id);
    void ScheduleRemoveSession(uint64_t session_id, HttpCurlEasyResource &&resource);
  
@@ -181,10 +180,10 @@ index 49342b4a..eca5d03f 100644
    void WaitBackgroundThreadExit();
  
 diff --git a/ext/include/opentelemetry/ext/http/client/http_client.h b/ext/include/opentelemetry/ext/http/client/http_client.h
-index c6425780..916a3010 100644
+index c0d5bcfc..5295c83f 100644
 --- a/ext/include/opentelemetry/ext/http/client/http_client.h
 +++ b/ext/include/opentelemetry/ext/http/client/http_client.h
-@@ -415,6 +415,8 @@ class HttpClient
+@@ -418,6 +418,8 @@ class HttpClient
  
    virtual bool MaybeSpawnBackgroundThread() noexcept { return false; }
  
@@ -194,10 +193,10 @@ index c6425780..916a3010 100644
  };
  
 diff --git a/ext/src/http/client/curl/http_client_curl.cc b/ext/src/http/client/curl/http_client_curl.cc
-index 551a0cfd..f0250249 100644
+index 520f1f03..b97bef3b 100644
 --- a/ext/src/http/client/curl/http_client_curl.cc
 +++ b/ext/src/http/client/curl/http_client_curl.cc
-@@ -577,7 +577,7 @@ bool HttpClient::MaybeSpawnBackgroundThread() noexcept
+@@ -601,7 +601,7 @@ bool HttpClient::MaybeSpawnBackgroundThread() noexcept
              wait_for = std::chrono::milliseconds::zero();
            }
  
@@ -206,7 +205,7 @@ index 551a0cfd..f0250249 100644
            {
              need_wait_more = true;
              continue;
-@@ -683,7 +683,7 @@ void HttpClient::ScheduleRemoveSession(uint64_t session_id, HttpCurlEasyResource
+@@ -709,7 +709,7 @@ void HttpClient::ScheduleRemoveSession(uint64_t session_id, HttpCurlEasyResource
    wakeupBackgroundThread();
  }
  

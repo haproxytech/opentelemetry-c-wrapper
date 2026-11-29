@@ -1,8 +1,7 @@
-From 8b32f9e259f7c93e0c740d68918020bbe1c06113 Mon Sep 17 00:00:00 2001
+From 1eb75f9d05a3270ee7981ada5c0af57f60a97f3b Mon Sep 17 00:00:00 2001
 From: Miroslav Zagorac <mzagorac@haproxy.com>
 Date: Wed, 15 Apr 2026 21:16:57 +0200
-Subject: [PATCH 3/6] Add MaybeSpawnBackgroundThread() to Elasticsearch
- exporter
+Subject: [PATCH 3/7] Add MaybeSpawnBackgroundThread() to Elasticsearch
 
 The Elasticsearch log exporter uses the same async curl HttpClient as the
 OTLP HTTP exporters, so its background thread is also started lazily on
@@ -34,10 +33,10 @@ index 6234df59..51c25275 100644
    // Stores if this exporter had its Shutdown() method called
    std::atomic<bool> is_shutdown_{false};
 diff --git a/exporters/elasticsearch/src/es_log_record_exporter.cc b/exporters/elasticsearch/src/es_log_record_exporter.cc
-index 8cb7d814..5602de46 100644
+index cd3b1bdb..eb4b3992 100644
 --- a/exporters/elasticsearch/src/es_log_record_exporter.cc
 +++ b/exporters/elasticsearch/src/es_log_record_exporter.cc
-@@ -516,6 +516,11 @@ bool ElasticsearchLogRecordExporter::Shutdown(std::chrono::microseconds /* timeo
+@@ -560,6 +560,11 @@ bool ElasticsearchLogRecordExporter::Shutdown(std::chrono::microseconds /* timeo
    return true;
  }
  
