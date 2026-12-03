@@ -50,6 +50,13 @@ dnl
 dnl Misc
 dnl
 AC_ARG_WITH(
+	[opentelemetry],
+	[AS_HELP_STRING([--with-opentelemetry@<:@=DIR@:>@], [use OpenTelemetry library @<:@default=yes@:>@])],
+	[],
+	[with_opentelemetry=check]
+)
+
+AC_ARG_WITH(
 	[libfyaml],
 	[AS_HELP_STRING([--with-libfyaml@<:@=DIR@:>@], [use libfyaml library @<:@default=no@:>@])],
 	[],
