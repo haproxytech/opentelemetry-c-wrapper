@@ -660,10 +660,17 @@ elseif(WITH_RAPIDYAML)
         set(_ryml_search_include "${RAPIDYAML_DIR}/include")
         set(_ryml_search_lib     "${RAPIDYAML_DIR}/lib"
                                  "${RAPIDYAML_DIR}/lib64")
-    elseif(CMAKE_INSTALL_PREFIX)
-        set(_ryml_search_include "${CMAKE_INSTALL_PREFIX}/include")
-        set(_ryml_search_lib     "${CMAKE_INSTALL_PREFIX}/lib"
-                                 "${CMAKE_INSTALL_PREFIX}/lib64")
+    else()
+        ## rapidyaml is installed with the OTel C++ SDK, so search
+        ## that prefix before the wrapper's own install prefix.
+        if(OPENTELEMETRY_DIR)
+            list(APPEND _ryml_search_include "${OPENTELEMETRY_DIR}/include")
+            list(APPEND _ryml_search_lib     "${OPENTELEMETRY_DIR}/lib"
+                                             "${OPENTELEMETRY_DIR}/lib64")
+        endif()
+        list(APPEND _ryml_search_include "${CMAKE_INSTALL_PREFIX}/include")
+        list(APPEND _ryml_search_lib     "${CMAKE_INSTALL_PREFIX}/lib"
+                                         "${CMAKE_INSTALL_PREFIX}/lib64")
     endif()
 
     find_path(RYML_INCLUDE_DIR ryml_std.hpp

@@ -19,12 +19,24 @@ AC_DEFUN([AX_WITH_RAPIDYAML], [
 					RAPIDYAML_LDFLAGS="-L${_rapidyaml_libdir:-${with_rapidyaml}/lib}"
 				],
 				[
+					dnl rapidyaml is installed with the OTel C++ SDK, so that
+					dnl prefix is searched first; the wrapper's own install
+					dnl prefix remains the fallback.
+					AS_IF(
+						[test "${with_opentelemetry}" != "yes" && test "${with_opentelemetry}" != "check" && test "${with_opentelemetry}" != "no"],
+						[
+							RAPIDYAML_CPPFLAGS="-I${with_opentelemetry}/include"
+							AX_FIND_LIBDIR([${with_opentelemetry}], [ryml], [_rapidyaml_libdir])
+							RAPIDYAML_LDFLAGS="-L${_rapidyaml_libdir:-${with_opentelemetry}/lib}"
+						],
+						[]
+					)
 					AS_IF(
 						[test "${prefix}" != "NONE"],
 						[
-							RAPIDYAML_CPPFLAGS="-I${prefix}/include"
+							RAPIDYAML_CPPFLAGS="${RAPIDYAML_CPPFLAGS} -I${prefix}/include"
 							AX_FIND_LIBDIR([${prefix}], [ryml], [_rapidyaml_libdir])
-							RAPIDYAML_LDFLAGS="-L${_rapidyaml_libdir:-${prefix}/lib}"
+							RAPIDYAML_LDFLAGS="${RAPIDYAML_LDFLAGS} -L${_rapidyaml_libdir:-${prefix}/lib}"
 						],
 						[]
 					)

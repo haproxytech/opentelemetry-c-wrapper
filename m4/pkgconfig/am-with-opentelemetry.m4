@@ -1,13 +1,6 @@
 dnl am-with-opentelemetry.m4 by Miroslav Zagorac <mzagorac@haproxy.com>
 dnl
 AC_DEFUN([AX_WITH_OPENTELEMETRY], [
-	AC_ARG_WITH(
-		[opentelemetry],
-		[AS_HELP_STRING([--with-opentelemetry@<:@=DIR@:>@], [use OpenTelemetry library @<:@default=yes@:>@])],
-		[],
-		[with_opentelemetry=check]
-	)
-
 	AX_CHECK_NOEXCEPT([])
 
 	AS_IF(
