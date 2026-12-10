@@ -16,6 +16,13 @@
 #include "include.h"
 
 
+#if OTELCPP_VERSION_GE(1, 28)
+namespace otel_sdk_instrumentationscope = OPENTELEMETRY_NAMESPACE::sdk::instrumentationscope;
+
+using otel_scope_configurator_trace = otel_sdk_instrumentationscope::ScopeConfigurator<otel_sdk_trace::TracerConfig>;
+#endif
+
+
 /***
  * NAME
  *   otel_tracer_provider_create - creates a new tracer provider
@@ -33,7 +40,8 @@
  *   Creates a new tracer provider with the specified span processors and sampler.
  *   The provider is responsible for creating and managing tracer instances, and
  *   it is configured with resource attributes detected from the environment and
- *   the YAML configuration file.
+ *   the YAML configuration file.  The optional span_limits mapping of the
+ *   provider entry supplies the per-span limits.
  *
  * RETURN VALUE
  *   Returns OTELC_RET_OK on success, or OTELC_RET_ERROR in case of an error.
@@ -42,6 +50,14 @@ int otel_tracer_provider_create(struct otelc_tracer *tracer, std::vector<std::un
 {
 	otel_sdk_resource::Resource resource{};
 	char                        path[OTEL_YAML_BUFSIZ];
+	int64_t                     attribute_count = -1, attribute_value_length = -1, event_count = -1;
+	int64_t                     link_count = -1, event_attribute_count = -1, link_attribute_count = -1;
+	int                         rc;
+#if OTELCPP_VERSION_GE(1, 28)
+	std::unique_ptr<otel_sdk_trace::IdGenerator>   id_generator;
+	std::unique_ptr<otel_scope_configurator_trace> tracer_configurator;
+	otel_sdk_trace::SpanLimits                     span_limits = otel_sdk_trace::SpanLimits::NoLimits();
+#endif
 
 	OTELC_FUNC("%p, <processors>, <sampler>, <provider>", tracer);
 
@@ -52,8 +68,57 @@ int otel_tracer_provider_create(struct otelc_tracer *tracer, std::vector<std::un
 	if (otel_resource_create(tracer->ctx, "OpenTelemetry tracer provider", path, resource, &(tracer->err)) == OTELC_RET_ERROR)
 		OTELC_RETURN_INT(OTELC_RET_ERROR);
 
+	rc = yaml_get_node(tracer->ctx->fyd, &(tracer->err), 0, "OpenTelemetry span limits", path, nullptr,
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, span_limits, attribute_count, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, span_limits, attribute_value_length, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, span_limits, event_count, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, span_limits, link_count, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, span_limits, event_attribute_count, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, span_limits, link_attribute_count, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_END);
+	if (rc == OTELC_RET_ERROR)
+		OTELC_RETURN_INT(OTELC_RET_ERROR);
+
+#if OTELCPP_VERSION_GE(1, 28)
+	if (rc > 0) {
+		/***
+		 * A section that names at least one limit starts from the SDK
+		 * defaults, and the keys not given keep their default.
+		 */
+		span_limits = otel_sdk_trace::SpanLimits{};
+
+		if (attribute_count >= 0)
+			span_limits.attribute_count_limit = OTEL_CAST_STATIC(uint32_t, attribute_count);
+		if (attribute_value_length >= 0)
+			span_limits.attribute_value_length_limit = OTEL_CAST_STATIC(size_t, attribute_value_length);
+		if (event_count >= 0)
+			span_limits.event_count_limit = OTEL_CAST_STATIC(uint32_t, event_count);
+		if (link_count >= 0)
+			span_limits.link_count_limit = OTEL_CAST_STATIC(uint32_t, link_count);
+		if (event_attribute_count >= 0)
+			span_limits.event_attribute_count_limit = OTEL_CAST_STATIC(uint32_t, event_attribute_count);
+		if (link_attribute_count >= 0)
+			span_limits.link_attribute_count_limit = OTEL_CAST_STATIC(uint32_t, link_attribute_count);
+	}
+
+	id_generator = otel::make_unique_nothrow<otel_sdk_trace::RandomIdGenerator>();
+	if (OTEL_NULL(id_generator))
+		OTEL_TRACER_RETURN_INT(OTEL_ERROR_MSG_ENOMEM("span id generator"));
+
+	tracer_configurator = otel::make_unique_nothrow<otel_scope_configurator_trace>(otel_scope_configurator_trace::Builder(otel_sdk_trace::TracerConfig::Default()).Build());
+	if (OTEL_NULL(tracer_configurator))
+		OTEL_TRACER_RETURN_INT(OTEL_ERROR_MSG_ENOMEM("tracer configurator"));
+#else
+	if (rc > 0)
+		OTEL_TRACER_RETURN_INT("Span limits are not supported by this OpenTelemetry library version");
+#endif /* OTELCPP_VERSION_GE(1, 28) */
+
 #ifdef OTELC_USE_MULTIPLE_PROCESSORS
+#  if OTELCPP_VERSION_GE(1, 28)
+	auto context_maybe = otel::make_unique_nothrow<otel_sdk_trace::TracerContext>(std::move(processors), std::move(resource), std::move(sampler), std::move(id_generator), std::move(tracer_configurator), span_limits);
+#  else
 	auto context_maybe = otel::make_unique_nothrow<otel_sdk_trace::TracerContext>(std::move(processors), std::move(resource), std::move(sampler));
+#  endif
 	if (OTEL_NULL(context_maybe))
 		OTEL_TRACER_RETURN_INT("Unable to create OpenTelemetry tracer context");
 	auto provider_maybe = otel_nostd::unique_ptr<otel_trace::TracerProvider>(otel::make_unique_nothrow<otel_sdk_trace::TracerProvider>(std::move(context_maybe)).release());
@@ -62,7 +127,11 @@ int otel_tracer_provider_create(struct otelc_tracer *tracer, std::vector<std::un
 	if (processors.empty())
 		OTEL_TRACER_RETURN_INT("No OpenTelemetry trace processors configured");
 
+#  if OTELCPP_VERSION_GE(1, 28)
+	auto provider_maybe = otel_nostd::unique_ptr<otel_trace::TracerProvider>(otel::make_unique_nothrow<otel_sdk_trace::TracerProvider>(std::move(processors[0]), std::move(resource), std::move(sampler), std::move(id_generator), std::move(tracer_configurator), span_limits).release());
+#  else
 	auto provider_maybe = otel_nostd::unique_ptr<otel_trace::TracerProvider>(otel::make_unique_nothrow<otel_sdk_trace::TracerProvider>(std::move(processors[0]), std::move(resource), std::move(sampler)).release());
+#  endif
 #endif /* OTELC_USE_MULTIPLE_PROCESSORS */
 
 	if (OTEL_NULL(provider_maybe))

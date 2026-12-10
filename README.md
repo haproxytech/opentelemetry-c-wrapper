@@ -510,7 +510,7 @@ The YAML file passed to `otelc_init()` contains these top-level sections:
 | `readers`      | Periodic metric collection intervals          |
 | `samplers`     | Trace sampling strategy                       |
 | `processors`   | Batching before export (batch or single)      |
-| `providers`    | Resource attributes (service name, etc.)      |
+| `providers`    | Resource attributes and span limits           |
 | `signals`      | Binds the above components per signal type    |
 
 Besides these, the document accepts the optional top-level scalar key
@@ -582,6 +582,15 @@ A program calling `otelc_init(cfgfile, "debug", &err)` then loads the `debug`
 entry; any other name falls back to `default`.
 
 A complete example covering all three signals is in `test/otel-cfg.yml`.
+
+Provider blocks accept an optional `span_limits` map that caps the attributes,
+events and links a span may carry.  It needs an OTel C++ SDK of 1.28.0 or newer;
+the [`README`](README) provider section lists every key, its range and default.
+
+With SDK 1.28.0 or newer, batch log processors enforce a default limit of 128
+attributes per log record even when `log_record_limits` is omitted.  Attributes
+beyond the limit are dropped.  Set `attribute_count` in that map to change the
+limit.  The Elasticsearch exporter does not support these limits.
 
 The `signals/logs` subtree accepts an optional `min_severity` key that sets
 the initial minimum log severity (for example `INFO`); the threshold can be

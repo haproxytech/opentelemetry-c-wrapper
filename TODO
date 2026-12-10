@@ -18,6 +18,9 @@ Implemented:
     local_not_sampled), and Composite driving a composable sampler for
     consistent-probability sampling (needs an SDK of 1.28 or newer).
   - Processors: Simple and Batch span processors.
+  - SpanLimits configuration through the span_limits provider key (max
+    attributes, value length, events and links per span), on SDK 1.28 and
+    newer.
   - TracerProvider with multiple processors/exporters (via YAML list
     configuration).
   - Exporters: OTLP (HTTP/gRPC/File), OStream, Zipkin, In-Memory.
@@ -56,8 +59,6 @@ Planned (Traces):
 -----------------
 - Baggage entry metadata (the C++ SDK Baggage::Set() does not yet accept a
   metadata parameter; pending upstream support).
-- SpanLimits configuration (max attributes, events, links per span) via
-  YAML; the SDK ships span_limits.h, only the wrapper side is missing.
 - B3 propagator for Zipkin-style trace propagation; the SDK ships
   b3_propagator.h, only the wrapper side is missing.
 - Jaeger propagator for Uber-style trace headers; the SDK ships
