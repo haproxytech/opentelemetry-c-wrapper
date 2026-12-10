@@ -131,12 +131,14 @@
 #include "opentelemetry-c-wrapper/include.h"
 
 /***
- * The composite/composable samplers and span limits arrived in
- * opentelemetry-cpp 1.28.0, so their headers depend on SDK version.  This
+ * The composite/composable samplers, span limits and log record limits arrived
+ * in opentelemetry-cpp 1.28.0, so their headers depend on SDK version.  This
  * block follows the include above because it defines OTELCPP_VERSION_GE().
  */
 #if OTELCPP_VERSION_GE(1, 28)
 #  include <opentelemetry/sdk/instrumentationscope/scope_configurator.h>
+#  include <opentelemetry/sdk/logs/log_record_limits.h>
+#  include <opentelemetry/sdk/logs/logger_config.h>
 #  include <opentelemetry/sdk/trace/samplers/composable_always_on.h>
 #  include <opentelemetry/sdk/trace/samplers/composable_always_off.h>
 #  include <opentelemetry/sdk/trace/samplers/composable_probability.h>

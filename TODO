@@ -38,6 +38,9 @@ Implemented:
   - Basic logging API with severity, timestamps, and span correlation.
   - Non-string log body types via otelc_value (int, double, bool, string).
   - Simple and Batch log record processors.
+  - LogRecordLimits configuration through the log_record_limits provider
+    key (max attributes and value length per log record), on SDK 1.28 and
+    newer.
   - LoggerProvider with multiple processors/exporters (via YAML list
     configuration).
   - Exporters: OTLP (HTTP/gRPC/File), OStream, Elasticsearch.
@@ -80,9 +83,6 @@ Planned (Metrics):
 Planned (Logs):
 ---------------
 - Support complex log body types (Map/Array) via otelc_value.
-- LogRecordLimits configuration (max attributes per log record) via
-  YAML; the SDK ships log_record_limits.h, only the wrapper side is
-  missing.
 
 Planned (General):
 ------------------
