@@ -6,6 +6,66 @@ commits, with a few directly related commits folded into a single bullet, and
 the git log keeps the full descriptions.
 
 
+Version 3.5.0 (2026-12-10)
+--------------------------
+
+Minor release on the 3.x line: provider YAML blocks now accept span_limits and
+log_record_limits maps to cap telemetry before export.  The limits require an
+OTel C++ SDK of 1.28.0 or newer, and the build scripts now pin version 1.30.0.
+The release also restores gRPC client certificate settings with that SDK and
+adds a patch for OTLP/HTTP shutdown waits.
+
+Batch log processors now enforce the SDK default of 128 attributes per record
+even when log_record_limits is absent; excess attributes are dropped.  The span
+limits remain disabled unless configured.  The library version rose to 10:0:1
+and the soname stays unchanged.
+
+  * VERSION: Bumped package version to 3.5.0; library version 10:0:1.
+  * MINOR: provider: Applied log record limits from the YAML configuration; the
+    log_record_limits provider map sets the attribute count and value length.
+    The counting exporter and processor now forward limit support, so batch
+    processors enforce the configured limits and the SDK defaults.  Logger tests
+    cover simple and batch processors.  Elasticsearch does not support these
+    limits.
+  * MINOR: provider: Applied span limits from the configuration; the span_limits
+    provider map sets attribute, event and link counts, event and link attribute
+    counts, and attribute value length.  The map requires SDK 1.28.0 or newer,
+    as does log_record_limits; a configured limit fails the signal start on an
+    older SDK.  Tracer and YAML tests also cover the limits and nested integer
+    property lookup.  Zipkin does not enforce span limits.
+  * BUILD: Searched the SDK prefix for rapidyaml in both Autotools and CMake;
+    explicit rapidyaml paths still take precedence, and the wrapper installation
+    prefix remains a fallback.
+  * BUG/MEDIUM: exporter: Restored gRPC mTLS configuration with SDK 1.30.0;
+    client key and certificate settings no longer depend on the preview flag
+    with that SDK, while older SDK versions still require it.
+  * BUILD: Upgraded opentelemetry-cpp from 1.28.0 to 1.30.0; rebased the SDK
+    patches, adopted the renamed CMake options and aligned their dependency
+    scripts and monorepo assembly.  Fixed rapidyaml header installation and
+    added detection of SDK libraries needed by static builds.
+  * BUILD: Added an SDK patch for OTLP/HTTP shutdown waits; export and flush
+    callers wake when shutdown begins and return failure after shutdown, while
+    the final flush still runs before the client is marked shut down.
+  * BUILD: Added the stdbool header and function checks requested by autoscan,
+    and moved the AX_CHECK_COMPILE_FLAG requirement into the compiler macros so
+    autoscan can read configure.ac before aclocal.m4 exists.
+  * BUILD: Corrected dependency lookup and configuration summaries in the shared
+    configure helpers; dependency searches preserve PKG_CONFIG_PATH and include
+    lib64/pkgconfig and libdata/pkgconfig.  Normalized the m4 layout and updated
+    the Autotools and CMake summaries and build notes.
+  * BUILD: Fixed the AWS-LC build for GCC 15 and gRPC; the patch corrects the
+    compiler diagnostics treated as errors and supplies OPENSSL_INIT_NO_ATEXIT
+    for the pinned release.
+  * DOC: Added SECURITY.md with the supported release line, private reporting
+    channel, scope and disclosure policy, and linked it from the README.
+  * TEST: Removed the Collector's own metrics and diagnostic endpoints from the
+    reference test configuration so its output shows the telemetry sent by the
+    test programs; internal metrics are disabled and the log level stays at info
+    so the debug exporter still prints received data.
+  * BUILD: Added navix to the RHEL family in the build scripts so it uses the
+    lib64 library directories and the matching system packages.
+
+
 Version 3.4.0 (2026-09-08)
 --------------------------
 
