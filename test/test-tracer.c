@@ -15,6 +15,8 @@
  */
 #include "test-util.h"
 
+#define TRACES_LIMITS_FILE   "__traces_limits"
+
 
 /***
  * NAME
@@ -2803,6 +2805,101 @@ static int test_handle_statistics(void)
 
 /***
  * NAME
+ *   test_span_limits - tests the span limits read from the provider block
+ *
+ * SYNOPSIS
+ *   static void test_span_limits(const char *cfg_file)
+ *
+ * ARGUMENTS
+ *   cfg_file - path of the YAML configuration the tests read
+ *
+ * DESCRIPTION
+ *   Opens the context of the 'limits' entry, whose provider caps a span at
+ *   two attributes, an attribute value length of five bytes, one event and
+ *   one event attribute.  A long value is truncated, only two of three span
+ *   attributes survive, the second event is dropped and the event keeps one
+ *   attribute.
+ *
+ * RETURN VALUE
+ *   This function does not return a value.
+ */
+static void test_span_limits(const char *cfg_file)
+{
+	static const struct otelc_kv long_attr[] = {
+		{ .key = (char *)"long", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "abcdefghij" } },
+	};
+	static const struct otelc_kv count_attrs[] = {
+		{ .key = (char *)"m0", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "marker0" } },
+		{ .key = (char *)"m1", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "marker1" } },
+		{ .key = (char *)"m2", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "marker2" } },
+	};
+	static const struct otelc_kv event_attrs[] = {
+		{ .key = (char *)"e0", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "evattr0" } },
+		{ .key = (char *)"e1", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "evattr1" } },
+	};
+	struct otelc_ctx    *ctx;
+	struct otelc_tracer *tracer;
+	struct otelc_span   *span;
+	char                *err = NULL;
+	int                  retval = TEST_FAIL;
+
+	if (!test_sdk_version_ge(1, 28)) {
+		test_skip("span limits", "the SDK is older than 1.28");
+		return;
+	}
+
+	(void)unlink(TRACES_LIMITS_FILE);
+
+	ctx = otelc_init(cfg_file, "limits", &err);
+	if (_nNULL(ctx)) {
+		tracer = otelc_tracer_create(ctx, &err);
+		if (_nNULL(tracer)) {
+			if (OTELC_OPS(tracer, start) == OTELC_RET_OK) {
+				/* One attribute, longer than the value length limit. */
+				span = OTELC_OPS(tracer, start_span, "limits-length");
+				if (_nNULL(span)) {
+					(void)OTELC_OPS(span, set_attribute_kv_n, long_attr, OTELC_TABLESIZE(long_attr));
+					OTELC_OPSR(span, end);
+				}
+
+				/* Three attributes, two allowed. */
+				span = OTELC_OPS(tracer, start_span, "limits-count");
+				if (_nNULL(span)) {
+					(void)OTELC_OPS(span, set_attribute_kv_n, count_attrs, OTELC_TABLESIZE(count_attrs));
+					OTELC_OPSR(span, end);
+				}
+
+				/* Two events, one allowed; the event keeps one attribute. */
+				span = OTELC_OPS(tracer, start_span, "limits-event");
+				if (_nNULL(span)) {
+					(void)OTELC_OPS(span, add_event_kv_n, "ev-first", NULL, event_attrs, OTELC_TABLESIZE(event_attrs));
+					(void)OTELC_OPS(span, add_event_kv_n, "ev-second", NULL, NULL, 0);
+					OTELC_OPSR(span, end);
+				}
+
+				if ((test_file_contains(TRACES_LIMITS_FILE, ": abcde") == 1) &&
+				    (test_file_contains(TRACES_LIMITS_FILE, "abcdefghij") == 0) &&
+				    (test_file_count(TRACES_LIMITS_FILE, ": marke") == 2) &&
+				    (test_file_contains(TRACES_LIMITS_FILE, "ev-first") == 1) &&
+				    (test_file_contains(TRACES_LIMITS_FILE, "ev-second") == 0) &&
+				    (test_file_count(TRACES_LIMITS_FILE, ": evatt") == 1))
+					retval = TEST_PASS;
+			}
+
+			OTELC_OPSR(tracer, destroy);
+		}
+
+		otelc_deinit(&ctx, NULL, NULL, NULL);
+	}
+
+	OTELC_SFREE(err);
+
+	test_report("span limits", retval);
+}
+
+
+/***
+ * NAME
  *   main - program entry point
  *
  * SYNOPSIS
@@ -2816,8 +2913,8 @@ static int test_handle_statistics(void)
  *   Initializes the OpenTelemetry library, creates a tracer, runs all tracer
  *   tests, and reports the results.  A second context loads the 'restart'
  *   entry of the configuration, which writes to files of its own, for most of
- *   the tests that start a tracer of their own; the otlp_file defaults test
- *   opens the context it needs by itself.
+ *   the tests that start a tracer of their own; the otlp_file defaults and
+ *   span limits tests open the contexts they need by themselves.
  *
  * RETURN VALUE
  *   Returns EX_OK if all tests pass, or EX_SOFTWARE if any test fails.
@@ -2884,6 +2981,15 @@ int main(int argc, char **argv)
 
 	test_set_tracer(&tracer);
 	test_tracer_start(tracer);
+
+	/***
+	 * The span limits test uses a tracer of its own.  The main tracer stays
+	 * alive, so destroying the limits tracer cannot tear down the shared
+	 * span maps.
+	 */
+	OTELC_LOG(stdout, "");
+	OTELC_LOG(stdout, "[span limits]");
+	test_span_limits(cfg_file);
 
 	/***
 	 * Span lifecycle tests.

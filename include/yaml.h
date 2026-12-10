@@ -57,8 +57,11 @@
 #define OTEL_YAML_ARG_STR_PTR(m,p,n,s)    OTEL_YAML_STR,    (m), OTEL_YAML_##p "/%s/" #n, (n), (s)
 #define OTEL_YAML_ARG_BOOL(m,p,n)         OTEL_YAML_BOOL,   (m), OTEL_YAML_##p "/%s/" #n, &(n)
 #define OTEL_YAML_ARG_INT64(m,p,n,a,b)    OTEL_YAML_INT64,  (m), OTEL_YAML_##p "/%s/" #n, &(n), INT64_C(a), INT64_C(b)
+#define OTEL_YAML_ARG_INT64_SUB(m,p,s,n,a,b)   OTEL_YAML_INT64,  (m), OTEL_YAML_##p "/%s/" #s "/" #n, &(n), INT64_C(a), INT64_C(b)
 #define OTEL_YAML_ARG_DOUBLE(m,p,n,a,b)   OTEL_YAML_DOUBLE, (m), OTEL_YAML_##p "/%s/" #n, &(n), (a), (b)
 #define OTEL_YAML_ARG_MAP(m,p,n)          OTEL_YAML_MAP,    (m), OTEL_YAML_##p "/%s/" #n, &(n)
+
+#define OTEL_YAML_ARG_UINT32_MAX          4294967295
 
 typedef enum {
 	OTEL_YAML_STR,      /* { char *value, int value_size } */

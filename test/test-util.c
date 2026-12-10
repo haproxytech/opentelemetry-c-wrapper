@@ -86,6 +86,36 @@ void test_skip(const char *name, const char *reason)
 
 /***
  * NAME
+ *   test_sdk_version_ge - checks the SDK version used to build the tests
+ *
+ * SYNOPSIS
+ *   bool test_sdk_version_ge(unsigned int major, unsigned int minor)
+ *
+ * ARGUMENTS
+ *   major - minimum SDK major version
+ *   minor - minimum SDK minor version within that major version
+ *
+ * DESCRIPTION
+ *   Reads the SDK version recorded at build time so C tests can skip features
+ *   that their SDK does not support without including the SDK's C++ headers.
+ *
+ * RETURN VALUE
+ *   Returns true if the SDK version is at least major.minor, otherwise false.
+ */
+bool test_sdk_version_ge(unsigned int major, unsigned int minor)
+{
+	unsigned int sdk_major, sdk_minor;
+	bool         retval;
+
+	retval = ((sscanf(OTELCPP_VERSION, "%u.%u", &sdk_major, &sdk_minor) == 2) &&
+	          ((sdk_major > major) || ((sdk_major == major) && (sdk_minor >= minor))));
+
+	return retval;
+}
+
+
+/***
+ * NAME
  *   test_usage - prints the program usage information
  *
  * SYNOPSIS
@@ -494,6 +524,48 @@ int test_file_contains(const char *path, const char *needle)
 	content = test_file_read(path);
 	if (_nNULL(content)) {
 		retval = _nNULL(strstr(content, needle));
+
+		OTELC_FREE(__func__, __LINE__, content);
+	}
+
+	return retval;
+}
+
+
+/***
+ * NAME
+ *   test_file_count - counts occurrences of a string in a file
+ *
+ * SYNOPSIS
+ *   int test_file_count(const char *path, const char *needle)
+ *
+ * ARGUMENTS
+ *   path   - name of the file to search
+ *   needle - string to count
+ *
+ * DESCRIPTION
+ *   Reads the named file and counts how many times the given string occurs.
+ *   A file that cannot be read and an empty needle both yield zero.
+ *
+ * RETURN VALUE
+ *   Returns the number of occurrences found.
+ */
+int test_file_count(const char *path, const char *needle)
+{
+	char   *content, *pos;
+	size_t  len;
+	int     retval = 0;
+
+	content = test_file_read(path);
+	if (_nNULL(content)) {
+		len = strlen(needle);
+		if (len > 0) {
+			pos = content;
+			while ((pos = strstr(pos, needle)) != NULL) {
+				retval++;
+				pos += len;
+			}
+		}
 
 		OTELC_FREE(__func__, __LINE__, content);
 	}

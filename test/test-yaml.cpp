@@ -56,6 +56,9 @@ static const char temp_yaml_content[] =
 	"    big_count: 999999\n"
 	"    big_ratio: 999.9\n"
 	"    empty_num: \"\"\n"
+	"    limits:\n"
+	"      attribute_count: 128\n"
+	"      big_count: 999999\n"
 	"\n"
 	"flat:\n"
 	"  scope_name: legacy\n"
@@ -1397,6 +1400,79 @@ static void test_yaml_get_node_int64_out_of_range(OTEL_YAML_DOC *doc)
 
 /***
  * NAME
+ *   test_yaml_get_node_int64_sub - tests a nested integer property
+ *
+ * SYNOPSIS
+ *   static void test_yaml_get_node_int64_sub(OTEL_YAML_DOC *doc)
+ *
+ * ARGUMENTS
+ *   doc - pointer to the parsed YAML document
+ *
+ * DESCRIPTION
+ *   Verifies that yaml_get_node() retrieves an integer property nested one
+ *   level below the named node, the layout the provider limits use.
+ *
+ * RETURN VALUE
+ *   This function does not return a value.
+ */
+static void test_yaml_get_node_int64_sub(OTEL_YAML_DOC *doc)
+{
+	char    *err = nullptr;
+	int64_t  count = 0;
+	int      rc, result = TEST_FAIL;
+
+	rc = yaml_get_node(doc, &err, false, "node", nullptr, "my_node",
+		OTEL_YAML_INT64, 0, "/nodes/%s/limits/attribute_count", &count, INT64_C(0), OTELC_INT64_C_EXPAND(OTEL_YAML_ARG_UINT32_MAX),
+		OTEL_YAML_END);
+
+	if ((rc == 1) && (count == 128))
+		result = TEST_PASS;
+
+	OTELC_SFREE(err);
+
+	test_report("yaml_get_node nested int64", result);
+}
+
+
+/***
+ * NAME
+ *   test_yaml_get_node_int64_sub_out_of_range - rejects an out-of-range nested integer
+ *
+ * SYNOPSIS
+ *   static void test_yaml_get_node_int64_sub_out_of_range(OTEL_YAML_DOC *doc)
+ *
+ * ARGUMENTS
+ *   doc - pointer to the parsed YAML document
+ *
+ * DESCRIPTION
+ *   Verifies that yaml_get_node() rejects a nested integer property whose
+ *   value falls outside the specified range.
+ *
+ * RETURN VALUE
+ *   This function does not return a value.
+ */
+static void test_yaml_get_node_int64_sub_out_of_range(OTEL_YAML_DOC *doc)
+{
+	char    *err = nullptr;
+	int64_t  count = 0;
+	int      rc, result = TEST_FAIL;
+
+	/* big_count is 999999; range [0, 100] rejects it. */
+	rc = yaml_get_node(doc, &err, false, "node", nullptr, "my_node",
+		OTEL_YAML_INT64, 1, "/nodes/%s/limits/big_count", &count, INT64_C(0), INT64_C(100),
+		OTEL_YAML_END);
+
+	if (rc == OTELC_RET_ERROR)
+		result = TEST_PASS;
+
+	OTELC_SFREE(err);
+
+	test_report("yaml_get_node nested int64 out of range", result);
+}
+
+
+/***
+ * NAME
  *   test_yaml_get_node_double_out_of_range - tests rejection of out-of-range double
  *
  * SYNOPSIS
@@ -2511,6 +2587,8 @@ int main(int argc, char **argv)
 	test_yaml_get_node_empty_num(doc);
 	test_yaml_get_node_invalid_bool(doc);
 	test_yaml_get_node_int64_out_of_range(doc);
+	test_yaml_get_node_int64_sub(doc);
+	test_yaml_get_node_int64_sub_out_of_range(doc);
 	test_yaml_get_node_double_out_of_range(doc);
 
 	/***

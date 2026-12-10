@@ -59,6 +59,8 @@
 #define OTELC_MAX(a,b)             ({ __typeof__(a) _a = (a); __typeof__(b) _b = (b); (_a >= _b) ? _a : _b; })
 #define OTELC_IN_RANGE(v,a,b)      ({ __typeof__(v) _v = (v); __typeof__(a) _a = (a); __typeof__(b) _b = (b); (_v >= _a) && (_v <= _b); })
 
+#define OTELC_INT64_C_EXPAND(a)    INT64_C(a)
+
 /***
  * OTELC_OPS(ptr, func, ...)  - call ptr->ops->func(ptr, ...).
  * OTELC_OPSR(ptr, func, ...) - call ptr->ops->func(&ptr, ...).

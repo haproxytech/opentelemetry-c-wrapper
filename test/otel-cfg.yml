@@ -81,6 +81,10 @@ exporters:
     type:     ostream
     filename: __traces
 
+  exporter_traces_limits:
+    type:     ostream
+    filename: __traces_limits
+
   exporter_traces_memory:
     type:        memory
     buffer_size: 256
@@ -314,6 +318,13 @@ providers:
       - service.name:        "otelc-wrapper-test"
       - service.namespace:   "otelc traces test"
 
+  provider_traces_limits:
+    span_limits:
+      attribute_count:        2
+      attribute_value_length: 5
+      event_count:            1
+      event_attribute_count:  1
+
   provider_metrics:
     resources:
       - service.version:     "1.0.0"
@@ -393,6 +404,15 @@ signals:
       samplers:   sampler_traces
       processors: processor_traces_single
       providers:  provider_traces
+
+    # The span limits test uses this entry; its own output file keeps the
+    # limited spans apart from the main file.
+    limits:
+      scope_name: "OTEL C wrapper - traces limits"
+      exporters:  exporter_traces_limits
+      samplers:   sampler_traces
+      processors: processor_traces_single
+      providers:  provider_traces_limits
 
   metrics:
     default:

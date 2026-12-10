@@ -31,6 +31,7 @@ extern int tests_run, tests_passed, tests_failed, tests_skipped;
 
 void        test_report(const char *name, int result);
 void        test_skip(const char *name, const char *reason);
+bool        test_sdk_version_ge(unsigned int major, unsigned int minor);
 void        test_usage(const char *program_name);
 int         test_init(int argc, char **argv, const char *banner, const char **cfg_file);
 const char *test_get_ctx_name(void);
@@ -42,6 +43,7 @@ int         test_done(int retval, char *otel_err);
 int         test_summary(int retval);
 char       *test_file_read(const char *path);
 int         test_file_contains(const char *path, const char *needle);
+int         test_file_count(const char *path, const char *needle);
 int64_t     test_metric_value(const char *path, const char *instrument);
 
 __CPLUSPLUS_DECL_END
