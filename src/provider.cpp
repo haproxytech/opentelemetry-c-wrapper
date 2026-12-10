@@ -20,6 +20,7 @@
 namespace otel_sdk_instrumentationscope = OPENTELEMETRY_NAMESPACE::sdk::instrumentationscope;
 
 using otel_scope_configurator_trace = otel_sdk_instrumentationscope::ScopeConfigurator<otel_sdk_trace::TracerConfig>;
+using otel_scope_configurator_logs  = otel_sdk_instrumentationscope::ScopeConfigurator<otel_sdk_logs::LoggerConfig>;
 #endif
 
 
@@ -330,7 +331,8 @@ int otel_meter_provider_create(struct otelc_meter *meter, std::vector<std::uniqu
  *   Creates a new logger provider with the specified log record processors.
  *   The provider is responsible for creating and managing logger instances,
  *   and it is configured with resource attributes detected from the environment
- *   and the YAML configuration file.
+ *   and the YAML configuration file.  The optional log_record_limits mapping of
+ *   the provider entry supplies the per-record limits.
  *
  * RETURN VALUE
  *   Returns OTELC_RET_OK on success, or OTELC_RET_ERROR in case of an error.
@@ -339,6 +341,12 @@ int otel_logger_provider_create(struct otelc_logger *logger, std::vector<std::un
 {
 	otel_sdk_resource::Resource resource{};
 	char                        path[OTEL_YAML_BUFSIZ];
+	int64_t                     attribute_count = -1, attribute_value_length = -1;
+	int                         rc;
+#if OTELCPP_VERSION_GE(1, 28)
+	std::unique_ptr<otel_scope_configurator_logs> logger_configurator;
+	otel_sdk_logs::LogRecordLimits                log_record_limits{};
+#endif
 
 	OTELC_FUNC("%p, <processors>, <provider>", logger);
 
@@ -349,21 +357,44 @@ int otel_logger_provider_create(struct otelc_logger *logger, std::vector<std::un
 	if (otel_resource_create(logger->ctx, "OpenTelemetry logger provider", path, resource, &(logger->err)) == OTELC_RET_ERROR)
 		OTELC_RETURN_INT(OTELC_RET_ERROR);
 
+	rc = yaml_get_node(logger->ctx->fyd, &(logger->err), 0, "OpenTelemetry log record limits", path, nullptr,
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, log_record_limits, attribute_count, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_ARG_INT64_SUB(0, PROVIDERS, log_record_limits, attribute_value_length, 0, OTEL_YAML_ARG_UINT32_MAX),
+	                   OTEL_YAML_END);
+	if (rc == OTELC_RET_ERROR)
+		OTELC_RETURN_INT(OTELC_RET_ERROR);
+
 	if (processors.empty())
 		OTEL_LOGGER_RETURN_INT("No OpenTelemetry logs processors configured");
 
-#ifdef OTELC_USE_MULTIPLE_PROCESSORS
-#  if 0
-	auto context_maybe = otel::make_unique_nothrow<otel_sdk_logs::LoggerContext>(std::move(processors), std::move(resource));
+#if OTELCPP_VERSION_GE(1, 28)
+	if (attribute_count >= 0)
+		log_record_limits.attribute_count_limit = OTEL_CAST_STATIC(size_t, attribute_count);
+	if (attribute_value_length >= 0)
+		log_record_limits.attribute_value_length_limit = OTEL_CAST_STATIC(size_t, attribute_value_length);
+
+	logger_configurator = otel::make_unique_nothrow<otel_scope_configurator_logs>(otel_scope_configurator_logs::Builder(otel_sdk_logs::LoggerConfig::Default()).Build());
+	if (OTEL_NULL(logger_configurator))
+		OTEL_LOGGER_RETURN_INT(OTEL_ERROR_MSG_ENOMEM("logger configurator"));
+
+#  ifndef OTELC_USE_MULTIPLE_PROCESSORS
+	/* This build hands exactly one processor to the provider. */
+	processors.resize(1);
+#  endif
+	auto context_maybe = otel::make_unique_nothrow<otel_sdk_logs::LoggerContext>(std::move(processors), std::move(resource), std::move(logger_configurator), log_record_limits);
 	if (OTEL_NULL(context_maybe))
 		OTEL_LOGGER_RETURN_INT("Unable to create OpenTelemetry logger context");
 	auto provider_maybe = otel::make_shared_nothrow<otel_sdk_logs::LoggerProvider>(std::move(context_maybe));
-#  else
-	auto provider_maybe = otel::make_shared_nothrow<otel_sdk_logs::LoggerProvider>(std::move(processors), std::move(resource));
-#  endif
 #else
+	if (rc > 0)
+		OTEL_LOGGER_RETURN_INT("Log record limits are not supported by this OpenTelemetry library version");
+
+#  ifdef OTELC_USE_MULTIPLE_PROCESSORS
+	auto provider_maybe = otel::make_shared_nothrow<otel_sdk_logs::LoggerProvider>(std::move(processors), std::move(resource));
+#  else
 	auto provider_maybe = otel::make_shared_nothrow<otel_sdk_logs::LoggerProvider>(std::move(processors[0]), std::move(resource));
-#endif /* OTELC_USE_MULTIPLE_PROCESSORS */
+#  endif
+#endif /* OTELCPP_VERSION_GE(1, 28) */
 
 	if (OTEL_NULL(provider_maybe))
 		OTEL_LOGGER_RETURN_INT("Unable to create OpenTelemetry logger provider");

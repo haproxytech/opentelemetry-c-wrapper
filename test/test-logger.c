@@ -16,6 +16,7 @@
 #include "test-util.h"
 
 #define LOGS_RESTART_FILE   "__logs_restart"
+#define LOGS_LIMITS_FILE    "__logs_limits"
 
 
 /***
@@ -1346,6 +1347,82 @@ static void test_logger_restart_and_export(struct otelc_ctx *ctx)
 
 /***
  * NAME
+ *   test_log_limits - tests the log record limits read from the provider block
+ *
+ * SYNOPSIS
+ *   static void test_log_limits(const char *cfg_file, bool batch)
+ *
+ * ARGUMENTS
+ *   cfg_file - path of the YAML configuration the tests read
+ *   batch    - whether to use the batch log processor
+ *
+ * DESCRIPTION
+ *   Opens the 'limits' or 'limits_batch' entry with the selected processor.
+ *   Its provider caps log records at two attributes and attribute values at
+ *   four bytes.  A long value is truncated, and only two of three attributes
+ *   survive in a record that carries them all.
+ *
+ * RETURN VALUE
+ *   This function does not return a value.
+ */
+static void test_log_limits(const char *cfg_file, bool batch)
+{
+	static const struct otelc_kv long_attr[] = {
+		{ .key = (char *)"long", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "abcdefghij" } },
+	};
+	static const struct otelc_kv count_attrs[] = {
+		{ .key = (char *)"m0", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "marker0" } },
+		{ .key = (char *)"m1", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "marker1" } },
+		{ .key = (char *)"m2", .value = { .u_type = OTELC_VALUE_STRING, .u.value_string = "marker2" } },
+	};
+	struct otelc_ctx    *ctx;
+	struct otelc_logger *logger;
+	const char          *name = batch ? "limits_batch" : "limits";
+	const char          *test_name = batch ? "log record limits (batch)" : "log record limits (single)";
+	char                *err = NULL;
+	int                  retval = TEST_FAIL;
+
+	if (!test_sdk_version_ge(1, 28)) {
+		test_skip(test_name, "the SDK is older than 1.28");
+		return;
+	}
+
+	(void)unlink(LOGS_LIMITS_FILE);
+
+	ctx = otelc_init(cfg_file, name, &err);
+	if (_nNULL(ctx)) {
+		logger = otelc_logger_create(ctx, &err);
+		if (_nNULL(logger)) {
+			if (OTELC_OPS(logger, start) == OTELC_RET_OK) {
+				/* One attribute, longer than the value length limit. */
+				(void)OTELC_OPS(logger, log, OTELC_LOG_SEVERITY_INFO, 0, NULL, NULL, 0, NULL, 0, 0,
+				                NULL, NULL, long_attr, OTELC_TABLESIZE(long_attr), "limits-long");
+
+				/* Three attributes, two allowed. */
+				(void)OTELC_OPS(logger, log, OTELC_LOG_SEVERITY_INFO, 0, NULL, NULL, 0, NULL, 0, 0,
+				                NULL, NULL, count_attrs, OTELC_TABLESIZE(count_attrs), "limits-count");
+
+				if ((OTELC_OPS(logger, force_flush, NULL) == OTELC_RET_OK) &&
+				    (test_file_contains(LOGS_LIMITS_FILE, ": abcd") == 1) &&
+				    (test_file_contains(LOGS_LIMITS_FILE, "abcdefghij") == 0) &&
+				    (test_file_count(LOGS_LIMITS_FILE, ": mark") == 2))
+					retval = TEST_PASS;
+			}
+
+			OTELC_OPSR(logger, destroy);
+		}
+
+		otelc_deinit(&ctx, NULL, NULL, NULL);
+	}
+
+	OTELC_SFREE(err);
+
+	test_report(test_name, retval);
+}
+
+
+/***
+ * NAME
  *   main - program entry point
  *
  * SYNOPSIS
@@ -1413,6 +1490,14 @@ int main(int argc, char **argv)
 	test_logger_create_err_null(ctx);
 	test_logger_create_null_ctx();
 	test_logger_unstarted(ctx);
+
+	/***
+	 * Each log record limits test uses a logger of its own.
+	 */
+	OTELC_LOG(stdout, "");
+	OTELC_LOG(stdout, "[log record limits]");
+	test_log_limits(cfg_file, false);
+	test_log_limits(cfg_file, true);
 
 	/***
 	 * Create and start the main logger for the remaining tests.

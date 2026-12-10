@@ -203,6 +203,10 @@ exporters:
     type:     ostream
     filename: __logs
 
+  exporter_logs_limits:
+    type:     ostream
+    filename: __logs_limits
+
   exporter_logs_multi_a:
     type:     ostream
     filename: __multi_logs_a
@@ -338,6 +342,11 @@ providers:
       - service.instance.id: "id-logs"
       - service.name:        "otelc-wrapper-test"
       - service.namespace:   "otelc logs test"
+
+  provider_logs_limits:
+    log_record_limits:
+      attribute_count:        2
+      attribute_value_length: 4
 
 signals:
   traces:
@@ -507,3 +516,17 @@ signals:
       exporters:  exporter_logs_multi_b
       processors: processor_logs_single
       providers:  provider_logs
+
+    # The log record limits test uses this entry; its own output file keeps
+    # the limited records apart from the main file.
+    limits:
+      scope_name: "OTEL C wrapper - logs limits"
+      exporters:  exporter_logs_limits
+      processors: processor_logs_single
+      providers:  provider_logs_limits
+
+    limits_batch:
+      scope_name: "OTEL C wrapper - logs limits batch"
+      exporters:  exporter_logs_limits
+      processors: processor_logs_batch
+      providers:  provider_logs_limits

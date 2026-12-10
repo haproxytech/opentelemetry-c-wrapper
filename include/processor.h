@@ -110,6 +110,9 @@ public:
 	otel_sdk_common::ExportResult Export(const otel_nostd::span<std::unique_ptr<otel_sdk_logs::Recordable>> &records) noexcept override;
 	bool ForceFlush(std::chrono::microseconds timeout = (std::chrono::microseconds::max)()) noexcept override;
 	bool Shutdown(std::chrono::microseconds timeout = (std::chrono::microseconds::max)()) noexcept override;
+#if OTELCPP_VERSION_GE(1, 28)
+	bool RecordableEnforcesLogRecordLimits() const noexcept override { return inner_->RecordableEnforcesLogRecordLimits(); }
+#endif /* OTELCPP_VERSION_GE(1, 28) */
 
 	static uint64_t export_count(bool success) noexcept
 	{
@@ -149,6 +152,9 @@ public:
 	void OnEmit(std::unique_ptr<otel_sdk_logs::Recordable> &&record) noexcept override;
 	bool ForceFlush(std::chrono::microseconds timeout = (std::chrono::microseconds::max)()) noexcept override;
 	bool Shutdown(std::chrono::microseconds timeout = (std::chrono::microseconds::max)()) noexcept override;
+#if OTELCPP_VERSION_GE(1, 28)
+	bool RecordableEnforcesLogRecordLimits() const noexcept override { return inner_->RecordableEnforcesLogRecordLimits(); }
+#endif /* OTELCPP_VERSION_GE(1, 28) */
 
 	static uint64_t dropped_count() noexcept
 	{

@@ -53,10 +53,10 @@ C interface.  It covers all three telemetry signals -- traces, metrics and logs
 -- and builds the pipeline behind each of them from a YAML configuration file,
 so that a C program instruments its code against a small set of handles and
 leaves the exporters, processors, samplers, resource attributes and the per-span
-limits to that file.  The library was written primarily for the HAProxy OTel
-filter, to export the telemetry that the analysis of software performance and
-behavior needs, but it depends on nothing from HAProxy and serves any C program.
-That filter has its own repository at
+and per-log-record limits to that file.  The library was written primarily for
+the HAProxy OTel filter, to export the telemetry that the analysis of software
+performance and behavior needs, but it depends on nothing from HAProxy and
+serves any C program.  That filter has its own repository at
 https://github.com/haproxytech/haproxy-opentelemetry .
 
 The wrapper sits on the official OTel C++ client, whose source repository is at
@@ -916,7 +916,7 @@ The YAML file contains the following top-level sections:
   * processors - define how telemetry is batched before export (traces and logs
                  only)
   * readers    - configure periodic metric collection intervals (metrics only)
-  * providers  - set resource attributes and the span limits
+  * providers  - set resource attributes and the span/log limits
   * signals    - bind the above components together per signal type
 
 Each section except 'signals' contains named configuration blocks.  The
@@ -1456,7 +1456,7 @@ below.
 Providers define resource attributes that are attached to all telemetry emitted
 by a signal.  These attributes identify the service producing the data and are
 carried in every span, metric data point, and log record.  The same block
-optionally carries the per-span limits described below.
+optionally carries the per-span and per-log-record limits described below.
 
   resources (map)
       A YAML sequence of key-value pairs specifying resource attributes:
@@ -1533,10 +1533,35 @@ process.executable.name attribute is present among the resource attributes.
       These limits do not apply to the Zipkin exporter, whose SDK recordable
       does not enforce span limits.
 
+  log_record_limits (map)
+      Per-log-record limits applied by the logger provider.  Read only by the
+      logs signal.  Unlike the span limits, they apply without the section too.
+      A missing section or key keeps the SDK defaults: 128 attributes and no
+      attribute value length limit.
+
       With SDK 1.28.0 or newer, batch log processors enforce a default limit of
       128 attributes per log record even when log_record_limits is omitted.
       Attributes beyond the limit are dropped.  Set attribute_count in that map
       to change the limit.
+
+        providers:
+          my_provider:
+            log_record_limits:
+              attribute_count:        128
+              attribute_value_length: 4096
+
+      attribute_count (integer, 0-4294967295, default: 128)
+          Maximum attributes per log record.  Further attributes are dropped.
+      attribute_value_length (integer, 0-4294967295, default: none)
+          Maximum length in bytes of a string attribute value.  A longer value
+          is cut at a UTF-8 character boundary, so it may end a few bytes short
+          of the limit.  Without the key the length is not limited.
+
+      The section requires an OTel C++ SDK of 1.28.0 or newer.  Naming any of
+      its keys against an older SDK fails the logger start.
+
+      The Elasticsearch exporter does not support these limits.  Log records
+      sent through it keep all attributes and their full values.
 
 
 6.9. Signals
