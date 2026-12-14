@@ -103,11 +103,12 @@ AC_DEFUN([AX_WITH_ABSEIL], [
 	AS_IF(
 		[test "${with_rapidyaml}" != "no"],
 		[
+			AX_PATH_PKGCONFIG([check])
 			AC_MSG_CHECKING([for absl_log_internal_check_op])
 			AS_IF(
 				[PKG_CONFIG_PATH=${PKG_CONFIG_PATH} pkg-config --exists absl_log_internal_check_op 2>/dev/null],
 				[
-					ABSL_LIBS="-labsl_log_internal_check_op"
+					ABSL_LIBS="`PKG_CONFIG_PATH=${PKG_CONFIG_PATH} pkg-config --libs absl_log_internal_check_op`"
 					AC_MSG_RESULT([yes])
 				],
 				[AC_MSG_RESULT([no])]
