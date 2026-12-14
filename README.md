@@ -100,6 +100,12 @@ Autotools preserves the existing `PKG_CONFIG_PATH` when searching for dependency
 libraries under the selected prefix, including `lib64/pkgconfig` and the FreeBSD
 `libdata/pkgconfig` location.
 
+On native 64-bit systems of the RHEL, Fedora and SUSE families, Autotools places
+the libraries beneath the execution prefix's `lib64` directory by default.  An
+explicit `--libdir` always takes precedence.  Cross-compilation builds and other
+systems retain the `lib` default.  A library installed earlier under `lib` stays
+there and has to be removed by hand.
+
 The configure summary lists the library's user and dependency flags in build
 order, including the OpenTelemetry SDK and its system libraries.  It reports
 configured flag groups, not complete compiler or linker commands.

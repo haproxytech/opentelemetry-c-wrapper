@@ -213,8 +213,8 @@ zlib and curl; that is what linking the OTel C wrapper statically requires.  A
 prefix should be emptied before it is reused for the other lib-type.
 
 Finally, the installation script will verify that all library dependencies for
-programs in the <prefix>/bin directory and libraries in the <prefix>/lib
-directory are met, which is done by running the ldd utility.
+programs in the <prefix>/bin directory and libraries in the <prefix>/lib or
+<prefix>/lib64 directory are met, which is done by running the ldd utility.
 
 Note: it is possible that some prerequisite libraries are already installed on
       the system (as part of the operating system).  This can lead to errors
@@ -319,6 +319,12 @@ versions will be installed in the /opt directory.
   % ./configure --prefix=/opt --with-opentelemetry=/opt --enable-debug
   % make
   # make install
+
+On native 64-bit systems of the RHEL, Fedora and SUSE families, Autotools places
+the libraries beneath the execution prefix's lib64 directory by default.  An
+explicit --libdir always takes precedence.  Cross-compilation builds and other
+systems retain the lib default.  A library installed earlier under lib stays
+there and has to be removed by hand.
 
 Alternatively, the library can be compiled using CMake:
 

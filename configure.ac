@@ -35,6 +35,7 @@ dnl it is empty, which keeps AC_PROG_CXX from applying its default flags.
 dnl
 AC_PROG_CXX
 AC_PROG_CC
+AX_DEFAULT_LIBDIR
 
 dnl Checking command line options.
 dnl
