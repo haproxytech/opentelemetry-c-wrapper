@@ -1,0 +1,25 @@
+From a0d86b38e435b8f55d55083f63f81cda8d22c34c Mon Sep 17 00:00:00 2001
+From: Miroslav Zagorac <mzagorac@haproxy.com>
+Date: Mon, 14 Dec 2026 19:09:39 +0100
+Subject: [PATCH] MINOR: crypto: Added OPENSSL_INIT_NO_ATEXIT compatibility
+ flag
+
+---
+ include/openssl/crypto.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/include/openssl/crypto.h b/include/openssl/crypto.h
+index 7cc7864..a76d4fc 100644
+--- a/include/openssl/crypto.h
++++ b/include/openssl/crypto.h
+@@ -208,6 +208,7 @@ OPENSSL_EXPORT void OPENSSL_load_builtin_modules(void);
+ #define OPENSSL_INIT_LOAD_CONFIG 0
+ #define OPENSSL_INIT_NO_LOAD_CONFIG 0
+ #define OPENSSL_INIT_ENGINE_ALL_BUILTIN 0
++#define OPENSSL_INIT_NO_ATEXIT 0
+ 
+ // OPENSSL_init_crypto calls |CRYPTO_library_init| and returns one.
+ OPENSSL_EXPORT int OPENSSL_init_crypto(uint64_t opts,
+-- 
+2.43.0
+
