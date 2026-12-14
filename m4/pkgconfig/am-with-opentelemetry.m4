@@ -123,8 +123,8 @@ AC_DEFUN([AX_WITH_OPENTELEMETRY], [
 			AC_COMPUTE_INT(
 				[_otel_abi_version],
 				[OPENTELEMETRY_ABI_VERSION_NO],
-				[],
-				[#include <opentelemetry/version.h>]
+				[#include <opentelemetry/version.h>],
+				[AC_MSG_ERROR([Failed to determine the OpenTelemetry ABI version])]
 			)
 			AS_IF(
 				[test "${_otel_abi_version}" -eq 2],
