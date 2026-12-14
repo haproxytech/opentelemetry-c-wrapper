@@ -26,7 +26,11 @@
 #include <limits.h>
 #include <pthread.h>
 #include <sysexits.h>
-#include <stdatomic.h>
+#ifdef __cplusplus
+#  include <atomic>
+#else
+#  include <stdatomic.h>
+#endif
 #ifdef HAVE_STDLIB_H
 #  include <stdlib.h>
 #endif
